@@ -1,0 +1,1679 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  BookOpen,
+  LayoutDashboard,
+  FileText,
+  Award,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  ChevronRight,
+  ChevronLeft,
+  RotateCcw,
+  Filter,
+  CopyCheck,
+  AlertCircle,
+  BookMarked,
+  Sparkles,
+  CheckSquare,
+  ListChecks,
+  GraduationCap,
+  Info
+} from 'lucide-react';
+
+// ============================================================================
+// 1. DỮ LIỆU 13 CHƯƠNG GIÁO TRÌNH 《汉语词汇教程》 (VẠN NGHỆ LINH)
+// ============================================================================
+const CHAPTERS = [
+  { id: 1, code: 'Ch.01', titleZh: '词和词汇', titleVi: 'Từ và từ vựng', desc: 'Khái niệm từ vựng, các mối liên hệ trong hệ thống từ vựng (đồng nghĩa, thượng-hạ vị, cấu tạo, kết cấu).' },
+  { id: 2, code: 'Ch.02', titleZh: '汉语词汇的构成', titleVi: 'Cấu tạo hệ thống từ vựng tiếng Hán', desc: 'Từ cơ bản vs từ thông thường, từ văn ngôn, từ phương ngữ, từ ngoại lai, từ mới/mạng, thuật ngữ, từ viết tắt.' },
+  { id: 3, code: 'Ch.03', titleZh: '汉语词汇的特点', titleVi: 'Đặc điểm từ vựng tiếng Hán', desc: 'Xu hướng song âm tiết hóa, trật tự từ và hư từ, tính lý cứ (có căn cứ biểu nghĩa).' },
+  { id: 4, code: 'Ch.04', titleZh: '词的性质', titleVi: 'Tính chất của từ', desc: 'Quan hệ chữ (字) và từ (词), định nghĩa từ, phương pháp mở rộng (扩展法), từ vs cụm từ tự do, thực từ vs hư từ.' },
+  { id: 5, code: 'Ch.05', titleZh: '词的构造', titleVi: 'Cấu tạo từ', desc: 'Hình vị (语素), hình vị thành từ/không thành từ, từ đơn vs từ ghép, 7 kiểu cấu tạo từ ghép, từ tố căn vs phụ tố.' },
+  { id: 6, code: 'Ch.06', titleZh: '词的意义（上）', titleVi: 'Ý nghĩa của từ (Thượng)', desc: 'Nghĩa khái niệm vs nghĩa phụ thuộc, sắc thái tình cảm/ngữ thể, nghĩa vị, từ đa nghĩa, nghĩa gốc/cơ bản/mở rộng/ẩn dụ.' },
+  { id: 7, code: 'Ch.07', titleZh: '词的意义（下）', titleVi: 'Ý nghĩa của từ (Hạ)', desc: 'Sự biến đổi nghĩa từ (mở rộng, thu hẹp, chuyển di), quan hệ giữa nghĩa hình vị và nghĩa từ.' },
+  { id: 8, code: 'Ch.08', titleZh: '同义词', titleVi: 'Từ đồng nghĩa', desc: '3 phương diện phân biệt, trọng tâm nghĩa, mức độ nặng nhẹ, phạm vi, đối tượng kết hợp, từ đẳng nghĩa.' },
+  { id: 9, code: 'Ch.09', titleZh: '反义词', titleVi: 'Từ trái nghĩa', desc: 'Từ trái nghĩa tương đối vs tuyệt đối, cách biểu đạt trái nghĩa, ứng dụng trong giao tiếp.' },
+  { id: 10, code: 'Ch.10', titleZh: '同音词', titleVi: 'Từ đồng âm', desc: 'Đồng âm hoàn toàn (thanh mẫu/vận mẫu/thanh điệu), từ đồng âm đồng hình vs đồng âm dị hình.' },
+  { id: 11, code: 'Ch.11', titleZh: '同素词', titleVi: 'Từ đồng tố', desc: 'Từ đồng tố nghịch tự (đảo ngược trật tự), phân biệt từ loại và sắc thái nghĩa giữa các từ đồng tố.' },
+  { id: 12, code: 'Ch.12', titleZh: '熟语', titleVi: 'Thành ngữ và quán dụng ngữ', desc: 'Cụm từ cố định, tính chỉnh thể của nghĩa, thành ngữ (成语), quán dụng ngữ (惯用语), yết hậu ngữ (歇后语), tục ngữ (谚语).' },
+  { id: 13, code: 'Ch.13', titleZh: '词汇和文化', titleVi: 'Từ vựng và văn hóa', desc: 'Từ vựng và phát triển xã hội, giao lưu văn hóa Trung-Ngoại, từ Hán-Việt, khác biệt văn hóa trong từ vựng.' },
+];
+
+// Thống kê đề gốc theo yêu cầu (Đề 1-7, 9: 50 câu; Đề 8: 40 câu => Tổng 440 câu)
+const EXAM_STATS = {
+  totalRawQuestions: 440,
+  exams: [
+    { name: 'Đề 01', count: 50 },
+    { name: 'Đề 02', count: 50 },
+    { name: 'Đề 03', count: 50 },
+    { name: 'Đề 04', count: 50 },
+    { name: 'Đề 05', count: 50 },
+    { name: 'Đề 06', count: 50 },
+    { name: 'Đề 07', count: 50 },
+    { name: 'Đề 08', count: 40 },
+    { name: 'Đề 09', count: 50 },
+  ],
+};
+
+// ============================================================================
+// 2. NGÂN HÀNG CÂU HỎI ĐÃ LỌC TRÙNG (BAO QUÁT ĐẦY ĐỦ 13 CHƯƠNG TỪ 9 ĐỀ)
+// ============================================================================
+const QUESTION_BANK = [
+  // --- CHƯƠNG 1: 词和词汇 ---
+  {
+    id: 1,
+    chapterId: 1,
+    question: '下列关于“词汇”的表述，正确的一项是：',
+    options: [
+      'A. 词汇就是一个词。',
+      'B. 词汇是一种语言里所有的词和固定短语的总汇。',
+      'C. 词汇只包括基本词，不包括新词和外来词。',
+      'D. 词汇只指书面语中的词语。'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 1)',
+    duplicates: ['Đề 04 (Câu 2)', 'Đề 07 (Câu 1)'],
+    explanation: 'Theo giáo trình 《汉语词汇教程》 (Chương 1: 词和词汇), “词汇” (từ vựng) là tổng hợp tất cả các từ (词) và cụm từ cố định (固定短语/熟语) trong một ngôn ngữ hoặc một phạm vi nhất định. Các phương án A, C, D đều thu hẹp sai khái niệm.'
+  },
+  {
+    id: 2,
+    chapterId: 1,
+    question: '下列各组词中，在构词成分上具有直接联系的一组是：',
+    options: [
+      'A. 苹果、香蕉、西瓜',
+      'B. 学费、学校、学生',
+      'C. 高兴、快乐、愉快',
+      'D. 老师、老虎、老了'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 2)',
+    duplicates: ['Đề 05 (Câu 3)'],
+    explanation: 'Nhóm “学费、学校、学生” đều có chung hình vị thực từ “学” (học) mang nghĩa gốc liên quan đến học tập nên có liên hệ trực tiếp về thành phần cấu tạo từ (构词成分上的联系). Nhóm D có chữ “老” nhưng trong “老虎” là tiền tố không mang nghĩa “già”. Nhóm A là quan hệ cùng loại (同类事物), nhóm C là quan hệ đồng nghĩa.'
+  },
+  {
+    id: 3,
+    chapterId: 1,
+    question: '“苹果、香蕉、西瓜、葡萄”和“水果”之间属于什么词汇关系？',
+    options: [
+      'A. 同义关系',
+      'B. 反义关系',
+      'C. 上下位关系（种属关系）',
+      'D. 构词成分上的联系'
+    ],
+    answer: 2,
+    originalRef: 'Đề 02 (Câu 1)',
+    duplicates: ['Đề 06 (Câu 2)'],
+    explanation: '“水果” (trái cây) là từ thượng vị (上位词), còn “苹果、香蕉、西瓜、葡萄” là các từ hạ vị (下位词) chỉ các loại cụ thể thuộc “水果”. Đây là quan hệ thượng - hạ vị (上下位关系).'
+  },
+  {
+    id: 4,
+    chapterId: 1,
+    question: '下列各组词中，属于“结构类型关系”相同的一组是：',
+    options: [
+      'A. 大小、开关、买卖',
+      'B. 提高、地震、书架',
+      'C. 苹果、葡萄、蝴蝶',
+      'D. 老师、教室、学生'
+    ],
+    answer: 0,
+    originalRef: 'Đề 03 (Câu 4)',
+    duplicates: [],
+    explanation: '“大小、开关、买卖” đều là từ ghép song song (并列式) gồm hai hình vị có nghĩa trái ngược nhau. Các nhóm còn lại không đồng nhất về kiểu kết cấu.'
+  },
+  {
+    id: 5,
+    chapterId: 1,
+    question: '“老师、老虎、老了”中的三个“老”：',
+    options: [
+      'A. 意义完全相同，是同一个语素',
+      'B. 在构词成分上都有相同的“年纪大”的意思',
+      'C. 意义和语法功能不完全相同，“老虎”的“老”是前缀',
+      'D. 都是词根语素'
+    ],
+    answer: 2,
+    originalRef: 'Đề 04 (Câu 1)',
+    duplicates: ['Đề 09 (Câu 3)'],
+    explanation: 'Trong “老虎”, “老” là tiền tố (前缀/词缀) không mang nghĩa thực “già”. Trong “老师”, “老” mang tính kính trọng/thông thạo. Trong “老了”, “老” là tính từ nghĩa “già rồi”. Do đó chúng không có cùng nghĩa và chức năng ngữ pháp.'
+  },
+
+  // --- CHƯƠNG 2: 汉语词汇的构成 ---
+  {
+    id: 6,
+    chapterId: 2,
+    question: '下列各组词中，全部属于基本词汇（基本词）的一组是：',
+    options: [
+      'A. 吃、手、山、水',
+      'B. 网购、基因、无人机、高铁',
+      'C. 沙发、咖啡、巧克力、雷达',
+      'D. 啥、咋、俺们、冲凉'
+    ],
+    answer: 0,
+    originalRef: 'Đề 01 (Câu 6)',
+    duplicates: ['Đề 05 (Câu 7)', 'Đề 09 (Câu 5)'],
+    explanation: 'Từ cơ bản (基本词汇) có 3 đặc điểm: 全民常用性 (dùng phổ biến toàn dân), 稳固性 (ổn định lâu dài), 能产性 (khả năng tạo từ mới cao). “吃、手、山、水” là từ cơ bản. B là từ mới, C là từ ngoại lai, D là từ phương ngữ.'
+  },
+  {
+    id: 7,
+    chapterId: 2,
+    question: '成语“众人皆知”中的“皆”和“君子之交”中的“之”属于哪类词？',
+    options: [
+      'A. 方言词',
+      'B. 外来词',
+      'C. 文言词（古语词）',
+      'D. 专门词语'
+    ],
+    answer: 2,
+    originalRef: 'Đề 02 (Câu 5)',
+    duplicates: ['Đề 07 (Câu 4)'],
+    explanation: '“皆” (đều), “之” (của), “勿” (đừng - 请勿吸烟), “于” (ở/tại - 将于) là các yếu tố từ văn ngôn (文言词) còn được lưu giữ trong tiếng Hán hiện đại.'
+  },
+  {
+    id: 8,
+    chapterId: 2,
+    question: '下列各组外来词中，全部属于“纯音译词”的一组是：',
+    options: [
+      'A. 冰淇淋、绿卡、迷你裙',
+      'B. 啤酒、比萨饼、芭蕾舞',
+      'C. 沙发、咖啡、巧克力、雷达',
+      'D. 电子邮件、互联网、电脑'
+    ],
+    answer: 2,
+    originalRef: 'Đề 01 (Câu 8)',
+    duplicates: ['Đề 03 (Câu 9)', 'Đề 06 (Câu 7)'],
+    explanation: '“沙发 (sofa)、咖啡 (coffee)、巧克力 (chocolate)、雷达 (radar)” là từ phiên âm thuần túy (音译词). “啤酒/比萨饼/芭蕾舞” là phiên âm kèm hình vị biểu nghĩa (音译加表意语素). “冰淇淋/绿卡” là nửa phiên âm nửa dịch nghĩa (半音译半意译).'
+  },
+  {
+    id: 9,
+    chapterId: 2,
+    question: '“啤酒、比萨饼、芭蕾舞”这三个外来词的构词方式属于：',
+    options: [
+      'A. 纯音译',
+      'B. 纯意译',
+      'C. 音译加表意语素（音译加类名）',
+      'D. 字母词'
+    ],
+    answer: 2,
+    originalRef: 'Đề 04 (Câu 6)',
+    duplicates: ['Đề 08 (Câu 5)'],
+    explanation: 'Các từ này gồm phần phiên âm từ ngoại ngữ (啤, 比萨, 芭蕾) cộng thêm một hình vị tiếng Hán chỉ loại/nghĩa (酒 - rượu, 饼 - bánh, 舞 - múa) để người đọc dễ hiểu.'
+  },
+  {
+    id: 10,
+    chapterId: 2,
+    question: '“啥、咋、俺们、冲凉”这些词语在汉语词汇构成中属于：',
+    options: [
+      'A. 基本词',
+      'B. 方言词',
+      'C. 文言词',
+      'D. 简称'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 8)',
+    duplicates: ['Đề 05 (Câu 9)'],
+    explanation: '“啥 (gì), 咋 (sao), 俺们 (chúng tôi)” là từ phương ngữ phương Bắc/Đông Bắc, còn “冲凉 (tắm)” là từ phương ngữ Quảng Đông (粤方言).'
+  },
+  {
+    id: 11,
+    chapterId: 2,
+    question: '“网购、无人机、学霸、88”属于下列哪类词语？',
+    options: [
+      'A. 新词/网络用语',
+      'B. 历史词',
+      'C. 方言词',
+      'D. 专门词语'
+    ],
+    answer: 0,
+    originalRef: 'Đề 06 (Câu 9)',
+    duplicates: ['Đề 09 (Câu 8)'],
+    explanation: '“网购 (mua sắm trực tuyến), 无人机 (drone), 学霸 (học bá), 88 (bye bye)” là các từ mới và từ dùng trên mạng (新词/网络用语) phản ánh sự phát triển xã hội và internet.'
+  },
+  {
+    id: 12,
+    chapterId: 2,
+    question: '“北语、科委、政协”在词汇构成中属于：',
+    options: [
+      'A. 外来词',
+      'B. 简称（缩略语）',
+      'C. 方言词',
+      'D. 谚语'
+    ],
+    answer: 1,
+    originalRef: 'Đề 03 (Câu 11)',
+    duplicates: [],
+    explanation: '“北语” (北京语言大学), “科委” (科学技术委员会), “政协” (中国人民政治协商会议) là các từ viết tắt/từ tỉnh lược (简称).'
+  },
+  {
+    id: 13,
+    chapterId: 2,
+    question: '“主语、谓语、宾语”和“加法、平方米”属于一般词汇中的：',
+    options: [
+      'A. 专门词语（术语）',
+      'B. 文言词',
+      'C. 网络用语',
+      'D. 方言词'
+    ],
+    answer: 0,
+    originalRef: 'Đề 05 (Câu 10)',
+    duplicates: [],
+    explanation: 'Đây là các thuật ngữ chuyên ngành (专门词语/术语) thuộc lĩnh vực ngôn ngữ học và toán học.'
+  },
+
+  // --- CHƯƠNG 3: 汉语词汇的特点 ---
+  {
+    id: 14,
+    chapterId: 3,
+    question: '现代汉语中，“鼻→鼻子”、“石→石头”这种变化体现了汉语词汇的什么特点？',
+    options: [
+      'A. 单音节化趋势',
+      'B. 双音节化趋势',
+      'C. 音译化趋势',
+      'D. 词形变化丰富'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 12)',
+    duplicates: ['Đề 04 (Câu 10)', 'Đề 07 (Câu 11)'],
+    explanation: 'Từ tiếng Hán cổ đại (chủ yếu đơn âm tiết) chuyển sang tiếng Hán hiện đại có xu hướng song âm tiết hóa (双音节化) rõ rệt, thường bằng cách thêm phụ tố “子、头” hoặc ghép hình vị đồng nghĩa.'
+  },
+  {
+    id: 15,
+    chapterId: 3,
+    question: '汉语缺乏严格意义的形态变化，主要通过什么手段来表达语法关系？',
+    options: [
+      'A. 词尾屈折变化',
+      'B. 语序和虚词',
+      'C. 声调变化',
+      'D. 重叠词根'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 13)',
+    duplicates: ['Đề 08 (Câu 12)'],
+    explanation: 'Tiếng Hán là ngôn ngữ đơn lập (孤立语), không có biến đổi hình thái như tiếng Anh/Pháp mà biểu đạt quan hệ ngữ pháp chủ yếu bằng trật tự từ (语序) và hư từ (虚词).'
+  },
+  {
+    id: 16,
+    chapterId: 3,
+    question: '“黑板、火车、电灯”这些词的词义能够通过字面大致推断出来，这体现了汉语词汇具有较强的：',
+    options: [
+      'A. 任意性',
+      'B. 理据性',
+      'C. 模糊性',
+      'D. 稳固性'
+    ],
+    answer: 1,
+    originalRef: 'Đề 06 (Câu 14)',
+    duplicates: [],
+    explanation: 'Tính lý cứ (理据性) chỉ việc ý nghĩa của từ có căn cứ, có thể suy luận từ các hình vị cấu tạo nên nó.'
+  },
+
+  // --- CHƯƠNG 4: 词的性质 ---
+  {
+    id: 17,
+    chapterId: 4,
+    question: '关于现代汉语中“字”和“词”的关系，下列说法正确的是：',
+    options: [
+      'A. 一个汉字就是一个词，二者完全一一对应。',
+      'B. 字和词并不总是一一对应，一个词可以由一个字或多个字构成。',
+      'C. 一个汉字只能构成一个词。',
+      'D. 双音节词一定是两个语素。'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 15)',
+    duplicates: ['Đề 03 (Câu 14)', 'Đề 09 (Câu 12)'],
+    explanation: 'Chữ (字) là đơn vị văn tự, còn từ (词) là đơn vị ngôn ngữ nhỏ nhất có thể sử dụng độc lập. Trong tiếng Hán, chữ và từ không luôn tương ứng 1-1. Ví dụ: “我喜欢汉语” có 5 chữ nhưng chỉ có 3 từ (我 | 喜欢 | 汉语).'
+  },
+  {
+    id: 18,
+    chapterId: 4,
+    question: '句子“我认识他”中一共有几个词？',
+    options: [
+      'A. 2个词',
+      'B. 3个词',
+      'C. 4个词',
+      'D. 5个词'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 15)',
+    duplicates: ['Đề 05 (Câu 16)'],
+    explanation: 'Phân tách từ: “我” (tôi) / “认识” (quen biết) / “他” (anh ấy) => Tổng cộng 3 từ (4 chữ).'
+  },
+  {
+    id: 19,
+    chapterId: 4,
+    question: '用“扩展法”来区分词和词组时，“喝水”可以扩展为“喝一杯水”，说明“喝水”是：',
+    options: [
+      'A. 一个单纯词',
+      'B. 一个合成词',
+      'C. 一个自由词组（短语）',
+      'D. 一个成语'
+    ],
+    answer: 2,
+    originalRef: 'Đề 04 (Câu 16)',
+    duplicates: ['Đề 07 (Câu 15)'],
+    explanation: 'Phương pháp mở rộng (扩展法): nếu có thể chèn thêm thành phần khác vào giữa mà không thay đổi nghĩa cơ bản của hai yếu tố (喝水 → 喝一杯水) thì đó là cụm từ tự do (词组/短语), không phải là một từ.'
+  },
+  {
+    id: 20,
+    chapterId: 4,
+    question: '下列选项中，属于“词”而不是“自由词组”的是：',
+    options: [
+      'A. 买三本书',
+      'B. 白菜',
+      'C. 黑布',
+      'D. 看电影'
+    ],
+    answer: 1,
+    originalRef: 'Đề 03 (Câu 17)',
+    duplicates: ['Đề 06 (Câu 16)'],
+    explanation: '“白菜” (rau cải thảo) không thể chèn “的” thành “白的菜” (vì sẽ đổi nghĩa thành rau có màu trắng bất kỳ). Do đó “白菜” là một từ (词). Còn “黑布” có thể nói “黑的布” nên là cụm từ tự do.'
+  },
+
+  // --- CHƯƠNG 5: 词的构造 ---
+  {
+    id: 21,
+    chapterId: 5,
+    question: '下列各组词中，每个词都只包含“一个语素”的一组是：',
+    options: [
+      'A. 骆驼、葡萄、蝴蝶、咖啡',
+      'B. 桌子、石头、老虎、椅子',
+      'C. 道路、开关、朋友、冰冷',
+      'D. 铁路、火车、西瓜、白菜'
+    ],
+    answer: 0,
+    originalRef: 'Đề 01 (Câu 20)',
+    duplicates: ['Đề 05 (Câu 21)', 'Đề 08 (Câu 16)'],
+    explanation: '“骆驼、葡萄、蝴蝶” là từ liên miên (联绵词), “咖啡” là từ phiên âm ngoại lai (音译词). Khi tách từng chữ ra đều không có nghĩa, nên cả từ chỉ gồm duy nhất 1 hình vị (一个语素).'
+  },
+  {
+    id: 22,
+    chapterId: 5,
+    question: '下列各组语素中，全部属于“成词语素”（自由语素）的一组是：',
+    options: [
+      'A. 民、机、伟、丽',
+      'B. 人、山、水、风',
+      'C. 子、头、老、第',
+      'D. 化、者、员、家'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 20)',
+    duplicates: ['Đề 06 (Câu 19)'],
+    explanation: '“人、山、水、风” có thể đứng độc lập thành từ nên là hình vị thành từ (成词语素). Nhóm A (民、机、伟、丽) là hình vị không thành từ (不成词语素). Nhóm C và D là phụ tố/loại phụ tố.'
+  },
+  {
+    id: 23,
+    chapterId: 5,
+    question: '下列合成词中，全部属于“并列式”（联合式）的一组是：',
+    options: [
+      'A. 大小、朋友、道路、买卖',
+      'B. 冰冷、毛笔、火车、书架',
+      'C. 年轻、地震、心疼、心急',
+      'D. 推翻、改进、提高、改正'
+    ],
+    answer: 0,
+    originalRef: 'Đề 01 (Câu 22)',
+    duplicates: ['Đề 04 (Câu 22)', 'Đề 09 (Câu 18)'],
+    explanation: 'A là 并列式 (song song). B là 偏正式 (chính phụ). C là 主谓式 (chủ vị). D là 补充式 (bổ sung).'
+  },
+  {
+    id: 24,
+    chapterId: 5,
+    question: '合成词“开幕、救火、认错、放心”的结构方式属于：',
+    options: [
+      'A. 主谓式',
+      'B. 述宾式（动宾式）',
+      'C. 补充式',
+      'D. 偏正式'
+    ],
+    answer: 1,
+    originalRef: 'Đề 03 (Câu 23)',
+    duplicates: ['Đề 07 (Câu 21)'],
+    explanation: 'Hình vị trước là động từ (开, 救, 认, 放), hình vị sau là tân ngữ chịu sự tác động của hành động (幕, 火, 错, 心) => Kết cấu thuật tân (述宾式/动宾式).'
+  },
+  {
+    id: 25,
+    chapterId: 5,
+    question: '比较“椅子”和“父子”中的两个“子”，说法正确的是：',
+    options: [
+      'A. 二者都是后缀（词缀）',
+      'B. 二者都是词根语素',
+      'C. “椅子”的“子”是后缀，无实在意义；“父子”的“子”是词根，表示“儿子”',
+      'D. “椅子”的“子”是词根，“父子”的“子”是后缀'
+    ],
+    answer: 2,
+    originalRef: 'Đề 02 (Câu 24)',
+    duplicates: ['Đề 05 (Câu 25)'],
+    explanation: '“椅子” là từ phụ gia (附加式), “子” là hậu tố (后缀) đọc thanh nhẹ, không mang nghĩa thực. “父子” là từ song song (并列式), “子” là từ căn (词根) mang nghĩa “con trai”.'
+  },
+  {
+    id: 26,
+    chapterId: 5,
+    question: '“作家、会员、学者、现代化”中的“家、员、者、化”属于：',
+    options: [
+      'A. 纯词根',
+      'B. 类词缀（半词缀）',
+      'C. 单纯词',
+      'D. 叹词'
+    ],
+    answer: 1,
+    originalRef: 'Đề 06 (Câu 23)',
+    duplicates: [],
+    explanation: '“家、员、者、化、可” là các loại phụ tố (类词缀) đang trong quá trình hư hóa từ từ căn thành phụ tố, có năng lực cấu tạo từ mới rất mạnh.'
+  },
+  {
+    id: 27,
+    chapterId: 5,
+    question: '“推翻、改进、提高、房间”的结构类型属于：',
+    options: [
+      'A. 补充式（述补式）',
+      'B. 偏正式',
+      'C. 主谓式',
+      'D. 重叠式'
+    ],
+    answer: 0,
+    originalRef: 'Đề 08 (Câu 20)',
+    duplicates: [],
+    explanation: 'Hình vị sau bổ sung kết quả/mức độ cho hành động trước (推→翻, 改→进, 提→高) hoặc đơn vị cho danh từ (房→间) đều thuộc kiểu bổ sung (补充式).'
+  },
+
+  // --- CHƯƠNG 6: 词的意义（上） ---
+  {
+    id: 28,
+    chapterId: 6,
+    question: '下列各组词中，全部属于“贬义词”的一组是：',
+    options: [
+      'A. 勇敢、英雄、谦虚',
+      'B. 虚伪、勾结、狡猾',
+      'C. 桌子、跑步、历史',
+      'D. 成果、保护、团结'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 27)',
+    duplicates: ['Đề 04 (Câu 26)', 'Đề 09 (Câu 24)'],
+    explanation: '“虚伪 (giả tạo)、勾结 (cấu kết)、狡猾 (xảo quyệt)” mang sắc thái tình cảm chê bai, phê phán (贬义词). Nhóm A là 褒义词 (tích cực), nhóm C là 中性词 (trung tính).'
+  },
+  {
+    id: 29,
+    chapterId: 6,
+    question: '“妈妈”和“母亲”、“商量”和“商讨”的主要区别在于：',
+    options: [
+      'A. 概念义完全不同',
+      'B. 感情色彩不同',
+      'C. 语体色彩不同（口语 vs 书面语）',
+      'D. 词性不同'
+    ],
+    answer: 2,
+    originalRef: 'Đề 02 (Câu 28)',
+    duplicates: ['Đề 06 (Câu 27)'],
+    explanation: '“妈妈、商量” mang sắc thái khẩu ngữ (口语色彩), còn “母亲、商讨” mang sắc thái văn viết/trang trọng (书面语色彩).'
+  },
+  {
+    id: 30,
+    chapterId: 6,
+    question: '“他是我们公司的顶梁柱”中，“顶梁柱”使用的是它的：',
+    options: [
+      'A. 本义',
+      'B. 基本义',
+      'C. 比喻义',
+      'D. 临时借代'
+    ],
+    answer: 2,
+    originalRef: 'Đề 03 (Câu 29)',
+    duplicates: ['Đề 07 (Câu 28)'],
+    explanation: 'Nghĩa gốc/cơ bản của “顶梁柱” là cây cột chống mái nhà. Trong câu này, nó được dùng để chỉ người trụ cột không thể thiếu trong công ty — đây là nghĩa ẩn dụ (比喻义).'
+  },
+  {
+    id: 31,
+    chapterId: 6,
+    question: '关于“骄傲”一词的感情色彩，下列说法正确的是：',
+    options: [
+      'A. 只能用作贬义词',
+      'B. 只能用作褒义词',
+      'C. 属于多义词，既有贬义（自满），也有褒义（自豪）',
+      'D. 属于纯粹的中性词'
+    ],
+    answer: 2,
+    originalRef: 'Đề 05 (Câu 28)',
+    duplicates: [],
+    explanation: '“骄傲” là từ đa nghĩa có sắc thái tình cảm khác nhau tùy ngữ cảnh: “他太骄傲了” (tự mãn - 贬义) vs “我为祖国感到骄傲” (tự hào - 褒义).'
+  },
+
+  // --- CHƯƠNG 7: 词的意义（下） ---
+  {
+    id: 32,
+    chapterId: 7,
+    question: '古汉语中“江”专指长江，现代汉语中泛指一切大河。这种词义演变属于：',
+    options: [
+      'A. 词义缩小',
+      'B. 词义扩大',
+      'C. 词义转移',
+      'D. 感情色彩变化'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 31)',
+    duplicates: ['Đề 05 (Câu 31)', 'Đề 08 (Câu 26)'],
+    explanation: 'Từ chỗ chỉ riêng sông Trường Giang (长江) mở rộng ra chỉ tất cả các con sông lớn nói chung => Mở rộng nghĩa từ (词义扩大).'
+  },
+  {
+    id: 33,
+    chapterId: 7,
+    question: '古汉语中“臭”指一切气味（香或臭），现代汉语中专指难闻的气味。这属于：',
+    options: [
+      'A. 词义扩大',
+      'B. 词义缩小',
+      'C. 词义转移',
+      'D. 词义弱化'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 32)',
+    duplicates: ['Đề 06 (Câu 30)'],
+    explanation: '“臭” từ chỉ mọi mùi hương nói chung thu hẹp lại chỉ mùi khó ngửi (hôi) => Thu hẹp nghĩa từ (词义缩小). Tương tự có từ “宫” (xưa chỉ mọi ngôi nhà, nay chỉ cung điện).'
+  },
+  {
+    id: 34,
+    chapterId: 7,
+    question: '古汉语中“走”的意思是“跑”，现代汉语中意思是“步行”。这种演变属于：',
+    options: [
+      'A. 词义扩大',
+      'B. 词义缩小',
+      'C. 词义转移',
+      'D. 同音替代'
+    ],
+    answer: 2,
+    originalRef: 'Đề 04 (Câu 32)',
+    duplicates: ['Đề 09 (Câu 30)'],
+    explanation: 'Nghĩa gốc “chạy” chuyển hoàn toàn sang nghĩa “đi bộ” => Chuyển di nghĩa từ (词义转移).'
+  },
+
+  // --- CHƯƠNG 8: 同义词 ---
+  {
+    id: 35,
+    chapterId: 8,
+    question: '同义词“失望”和“绝望”、“请求”和“恳求”的主要区别在于：',
+    options: [
+      'A. 词义轻重不同',
+      'B. 语体色彩不同',
+      'C. 词性不同',
+      'D. 词义范围大小不同'
+    ],
+    answer: 0,
+    originalRef: 'Đề 01 (Câu 34)',
+    duplicates: ['Đề 03 (Câu 33)', 'Đề 07 (Câu 33)'],
+    explanation: '“绝望” (tuyệt vọng) nặng hơn “失望” (thất vọng); “恳求” (khẩn cầu) tha thiết, nặng mức độ hơn “请求” (thỉnh cầu). Đây là sự khác biệt về mức độ nặng nhẹ của nghĩa từ (词义轻重).'
+  },
+  {
+    id: 36,
+    chapterId: 8,
+    question: '同义词“事情”和“事故”、“食品”和“食物”的主要区别在于：',
+    options: [
+      'A. 感情色彩不同',
+      'B. 词义范围大小不同',
+      'C. 句法功能不同',
+      'D. 音节数量不同'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 35)',
+    duplicates: ['Đề 05 (Câu 35)'],
+    explanation: '“事情” phạm vi rộng (mọi sự việc), “事故” phạm vi hẹp (sự cố/tai nạn). Tương tự “食物” (mọi thứ ăn được) rộng hơn “食品” (thực phẩm chế biến).'
+  },
+  {
+    id: 37,
+    chapterId: 8,
+    question: '下列搭配完全正确的一组是：',
+    options: [
+      'A. 提高数量 / 增加水平',
+      'B. 改进生活 / 改善方法',
+      'C. 提高水平 / 增加数量',
+      'D. 掌握经验 / 积累方法'
+    ],
+    answer: 2,
+    originalRef: 'Đề 04 (Câu 35)',
+    duplicates: ['Đề 08 (Câu 30)'],
+    explanation: 'Khác biệt về đối tượng kết hợp (搭配对象): ta nói “提高水平” (nâng cao trình độ), “增加数量” (tăng số lượng), “改进方法” (cải tiến phương pháp), “改善生活” (cải thiện đời sống), “掌握方法” (nắm vững phương pháp), “积累经验” (tích lũy kinh nghiệm).'
+  },
+  {
+    id: 38,
+    chapterId: 8,
+    question: '“西红柿—番茄”、“剪刀—剪子”、“斧头—斧子”属于：',
+    options: [
+      'A. 近义词',
+      'B. 等义词（绝对同义词）',
+      'C. 反义词',
+      'D. 同音词'
+    ],
+    answer: 1,
+    originalRef: 'Đề 06 (Câu 34)',
+    duplicates: [],
+    explanation: 'Các cặp từ này có nghĩa khái niệm hoàn toàn giống nhau, không có sự khác biệt về sắc thái biểu đạt => Từ đẳng nghĩa (等义词).'
+  },
+
+  // --- CHƯƠNG 9: 反义词 ---
+  {
+    id: 39,
+    chapterId: 9,
+    question: '下列各组反义词中，全部属于“绝对反义词”（互补反义词）的一组是：',
+    options: [
+      'A. 高—低、宽—窄、深—浅',
+      'B. 快—慢、远—近、冷—热',
+      'C. 生—死、真—假、合法—非法',
+      'D. 大—小、多—少、好—坏'
+    ],
+    answer: 2,
+    originalRef: 'Đề 01 (Câu 38)',
+    duplicates: ['Đề 04 (Câu 37)', 'Đề 09 (Câu 35)'],
+    explanation: 'Từ trái nghĩa tuyệt đối (绝对反义词) không tồn tại trạng thái trung gian: phủ định cái này tức là khẳng định cái kia (không sống thì chết, không thật thì giả, không hợp pháp thì phi pháp). Các nhóm A, B, D là tương đối (相对反义词).'
+  },
+  {
+    id: 40,
+    chapterId: 9,
+    question: '“好—不好”、“难—不难”在语言表达中属于：',
+    options: [
+      'A. 严格的反义词',
+      'B. 反义表述（肯定与否定形式）',
+      'C. 同素词',
+      'D. 同义词'
+    ],
+    answer: 1,
+    originalRef: 'Đề 03 (Câu 38)',
+    duplicates: [],
+    explanation: '“不+词” là dạng phủ định của từ đó, thuộc phạm trù biểu đạt trái nghĩa (反义表述) chứ không phải là một cặp từ trái nghĩa độc lập.'
+  },
+
+  // --- CHƯƠNG 10: 同音词 ---
+  {
+    id: 41,
+    chapterId: 10,
+    question: '判定两个词是否为“同音词”，标准是它们的：',
+    options: [
+      'A. 声母和韵母相同即可',
+      'B. 声母、韵母和声调必须完全相同',
+      'C. 汉字写法必须相同',
+      'D. 词义必须相关'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 40)',
+    duplicates: ['Đề 06 (Câu 38)'],
+    explanation: 'Từ đồng âm (同音词) đòi hỏi cả thanh mẫu (声母), vận mẫu (韵母) và thanh điệu (声调) đều phải giống hệt nhau. Ví dụ “吉利—极力 (jílì)”, “治病—致病 (zhìbìng)”. Còn “夫人 (fūrén) vs 富人 (fùrén)” khác thanh điệu nên KHÔNG phải đồng âm.'
+  },
+  {
+    id: 42,
+    chapterId: 10,
+    question: '下列各组词中，属于“异形同音词”的一组是：',
+    options: [
+      'A. 夫人（fūrén）—富人（fùrén）',
+      'B. 公事（gōngshì）—工事（gōngshì）',
+      'C. 老师—老虎',
+      'D. 理想—幻想'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 41)',
+    duplicates: ['Đề 05 (Câu 40)'],
+    explanation: '“公事” (việc công) và “工事” (công sự) đọc giống hệt nhau (gōngshì) nhưng chữ viết khác nhau => Từ đồng âm dị hình (异形同音词).'
+  },
+
+  // --- CHƯƠNG 11: 同素词 ---
+  {
+    id: 43,
+    chapterId: 11,
+    question: '“样式—式样”、“互相—相互”、“替代—代替”属于哪类同素词？',
+    options: [
+      'A. 异义逆序同素词',
+      'B. 同义逆序同素词（意义基本相同）',
+      'C. 同音词',
+      'D. 惯用语'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 42)',
+    duplicates: ['Đề 04 (Câu 41)', 'Đề 07 (Câu 41)'],
+    explanation: 'Các cặp từ này có cùng hình vị cấu tạo nhưng đảo ngược thứ tự (逆序), và nghĩa cơ bản vẫn giữ nguyên.'
+  },
+  {
+    id: 44,
+    chapterId: 11,
+    question: '关于同素词“黄金”和“金黄”，说法正确的是：',
+    options: [
+      'A. 词义和词性完全相同',
+      'B. “黄金”是名词，“金黄”是形容词',
+      'C. “黄金”是形容词，“金黄”是名词',
+      'D. 二者是反义词'
+    ],
+    answer: 1,
+    originalRef: 'Đề 03 (Câu 42)',
+    duplicates: ['Đề 08 (Câu 36)'],
+    explanation: '“黄金” (vàng) là danh từ, “金黄” (màu vàng óng) là tính từ. Tương tự có các cặp khác biệt nghĩa rõ rệt như “故事” (câu chuyện) vs “事故” (tai nạn), “生产” (sản xuất) vs “产生” (nảy sinh).'
+  },
+
+  // --- CHƯƠNG 12: 熟语 ---
+  {
+    id: 45,
+    chapterId: 12,
+    question: '熟语“画蛇添足、守株待兔、千方百计、同甘共苦”属于：',
+    options: [
+      'A. 谚语',
+      'B. 歇后语',
+      'C. 成语',
+      'D. 惯用语'
+    ],
+    answer: 2,
+    originalRef: 'Đề 01 (Câu 44)',
+    duplicates: ['Đề 05 (Câu 44)', 'Đề 09 (Câu 42)'],
+    explanation: 'Đây đều là thành ngữ (成语) điển hình 4 chữ có tính cố định cao và ý nghĩa khái quát sâu sắc.'
+  },
+  {
+    id: 46,
+    chapterId: 12,
+    question: '“开夜车、开绿灯、泼冷水、吹牛皮、背黑锅”属于熟语中的：',
+    options: [
+      'A. 惯用语',
+      'B. 成语',
+      'C. 歇后语',
+      'D. 谚语'
+    ],
+    answer: 0,
+    originalRef: 'Đề 02 (Câu 45)',
+    duplicates: ['Đề 06 (Câu 44)'],
+    explanation: 'Quán dụng ngữ (惯用语) thường là cụm 3 chữ có tính khẩu ngữ và nghĩa bóng/nghĩa chỉnh thể (ví dụ “碰钉子” là bị từ chối/gặp trắc trở).'
+  },
+  {
+    id: 47,
+    chapterId: 12,
+    question: '歇后语“外甥打灯笼——照旧（照舅）”利用了哪种修辞手段？',
+    options: [
+      'A. 拟人',
+      'B. 谐音（谐音歇后语）',
+      'C. 夸张',
+      'D. 排比'
+    ],
+    answer: 1,
+    originalRef: 'Đề 03 (Câu 46)',
+    duplicates: ['Đề 07 (Câu 45)'],
+    explanation: 'Yết hậu ngữ (歇后语) gồm 2 phần: ngữ diện (语面) và ngữ để (语底). Câu này dùng hiện tượng đồng âm hài âm “照舅” (soi cho cậu) đồng âm với “照旧” (vẫn như cũ).'
+  },
+  {
+    id: 48,
+    chapterId: 12,
+    question: '“活到老学到老”、“路遥知马力，日久见人心”属于：',
+    options: [
+      'A. 成语',
+      'B. 惯用语',
+      'C. 谚语',
+      'D. 歇后语'
+    ],
+    answer: 2,
+    originalRef: 'Đề 04 (Câu 46)',
+    duplicates: [],
+    explanation: 'Tục ngữ (谚语) là những câu nói dân gian đúc kết kinh nghiệm sống và bài học thực tiễn.'
+  },
+
+  // --- CHƯƠNG 13: 词汇和文化 ---
+  {
+    id: 49,
+    chapterId: 13,
+    question: '随着佛教传入中国而进入汉语的词语是：',
+    options: [
+      'A. 葡萄、石榴、核桃',
+      'B. 菩萨、罗汉、佛、和尚、尼姑',
+      'C. 沙发、咖啡、巧克力',
+      'D. kung fu、tai chi、mahjong'
+    ],
+    answer: 1,
+    originalRef: 'Đề 01 (Câu 48)',
+    duplicates: ['Đề 05 (Câu 48)', 'Đề 09 (Câu 47)'],
+    explanation: '“菩萨、罗汉、佛、和尚、尼姑” là từ gốc Ấn Độ du nhập vào tiếng Hán cùng Phật giáo. Nhóm A (葡萄、石榴) đến từ Tây Vực (西域).'
+  },
+  {
+    id: 50,
+    chapterId: 13,
+    question: '汉语的“哥哥、弟弟”在英语中都对应“brother”，“伯父、叔父、舅父”都对应“uncle”。这体现了：',
+    options: [
+      'A. 英语比汉语更精确',
+      'B. 中外亲属称谓文化差异对词汇系统的影响',
+      'C. 汉语没有亲属称谓',
+      'D. 语音系统差异'
+    ],
+    answer: 1,
+    originalRef: 'Đề 02 (Câu 49)',
+    duplicates: ['Đề 06 (Câu 48)'],
+    explanation: 'Văn hóa gia tộc truyền thống Trung Quốc rất chú trọng thứ bậc nội/ngoại, lớn/nhỏ nên hệ thống từ xưng hô thân thuộc (亲属称谓) phong phú và chi tiết hơn phương Tây.'
+  },
+  {
+    id: 51,
+    chapterId: 13,
+    question: '越南语中的“văn hóa（文化）、giáo dục（教育）”反映了汉语词汇与周边文化的哪种关系？',
+    options: [
+      'A. 汉语吸收越南语词汇',
+      'B. 越南语吸收大量汉越词（汉语借词）',
+      'C. 偶然巧合',
+      'D. 字母词借用'
+    ],
+    answer: 1,
+    originalRef: 'Đề 04 (Câu 49)',
+    duplicates: ['Đề 08 (Câu 40)'],
+    explanation: 'Trong lịch sử giao lưu văn hóa, tiếng Việt đã tiếp nhận một lượng lớn từ Hán-Việt (汉越词) trong các lĩnh vực văn hóa, giáo dục, chính trị.'
+  },
+  {
+    id: 52,
+    chapterId: 13,
+    question: '英语借词“kung fu、tai chi、mahjong”反映出：',
+    options: [
+      'A. 中华文化向世界传播，汉语词汇影响外语',
+      'B. 汉语词汇大量流失',
+      'C. 英语没有自己的体育词汇',
+      'D. 全部是网络用语'
+    ],
+    answer: 0,
+    originalRef: 'Đề 07 (Câu 49)',
+    duplicates: [],
+    explanation: 'Giao lưu văn hóa luôn mang tính hai chiều: tiếng Anh cũng mượn nhiều từ văn hóa Trung Hoa như功夫 (kung fu), 太极 (tai chi), 麻将 (mahjong).'
+  }
+];
+
+// ============================================================================
+// 3. COMPONENT CHÍNH CỦA ỨNG DỤNG
+// ============================================================================
+export default function App() {
+  // Navigation tabs: 'overview' | 'bank' | 'exam' | 'duplicates'
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // Filter & Search states for Question Bank
+  const [selectedChapter, setSelectedChapter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  // Track user's practice answers in Question Bank: { [questionId]: selectedOptionIndex }
+  const [practiceAnswers, setPracticeAnswers] = useState({});
+
+  // Mock Exam states
+  const [examMode, setExamMode] = useState('random'); // 'random' | 'chapter'
+  const [examChapter, setExamChapter] = useState(1);
+  const [examStarted, setExamStarted] = useState(false);
+  const [examSubmitted, setExamSubmitted] = useState(false);
+  const [examQuestions, setExamQuestions] = useState([]);
+  const [examAnswers, setExamAnswers] = useState({});
+  const [examFlagged, setExamFlagged] = useState({});
+  const [currentExamIdx, setCurrentExamIdx] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(60 * 60); // 60 minutes in seconds
+
+  // Timer effect for Mock Exam
+  useEffect(() => {
+    if (!examStarted || examSubmitted) return;
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          setExamSubmitted(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [examStarted, examSubmitted]);
+
+  // Format mm:ss
+  const formatTime = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  // Start Mock Exam
+  const startExam = () => {
+    let pool = [];
+    if (examMode === 'random') {
+      pool = [...QUESTION_BANK].sort(() => Math.random() - 0.5).slice(0, 50);
+    } else {
+      pool = QUESTION_BANK.filter((q) => q.chapterId === Number(examChapter));
+    }
+    setExamQuestions(pool);
+    setExamAnswers({});
+    setExamFlagged({});
+    setCurrentExamIdx(0);
+    setTimeLeft(examMode === 'random' ? 60 * 60 : Math.max(10 * 60, pool.length * 60));
+    setExamSubmitted(false);
+    setExamStarted(true);
+  };
+
+  // Filtered questions for Question Bank
+  const filteredQuestions = useMemo(() => {
+    return QUESTION_BANK.filter((q) => {
+      const matchChapter = selectedChapter === 'all' || q.chapterId === Number(selectedChapter);
+      const qLower = searchQuery.toLowerCase();
+      const matchSearch =
+        !searchQuery.trim() ||
+        q.question.toLowerCase().includes(qLower) ||
+        q.explanation.toLowerCase().includes(qLower) ||
+        q.options.some((opt) => opt.toLowerCase().includes(qLower));
+      return matchChapter && matchSearch;
+    });
+  }, [selectedChapter, searchQuery]);
+
+  // Duplicate report rows
+  const duplicateRows = useMemo(() => {
+    return QUESTION_BANK.filter((q) => q.duplicates && q.duplicates.length > 0);
+  }, []);
+
+  const totalDuplicatesRemoved = useMemo(() => {
+    return duplicateRows.reduce((sum, q) => sum + q.duplicates.length, 0);
+  }, [duplicateRows]);
+
+  // Chapter stats
+  const chapterStats = useMemo(() => {
+    return CHAPTERS.map((ch) => {
+      const qs = QUESTION_BANK.filter((q) => q.chapterId === ch.id);
+      const answeredCount = qs.filter((q) => practiceAnswers[q.id] !== undefined).length;
+      const correctCount = qs.filter((q) => practiceAnswers[q.id] === q.answer).length;
+      return { ...ch, count: qs.length, answeredCount, correctCount };
+    });
+  }, [practiceAnswers]);
+
+  // Exam scoring
+  const examResult = useMemo(() => {
+    if (!examSubmitted) return null;
+    let correct = 0;
+    const byChapter = {};
+    examQuestions.forEach((q) => {
+      if (!byChapter[q.chapterId]) {
+        byChapter[q.chapterId] = { total: 0, correct: 0 };
+      }
+      byChapter[q.chapterId].total += 1;
+      if (examAnswers[q.id] === q.answer) {
+        correct += 1;
+        byChapter[q.chapterId].correct += 1;
+      }
+    });
+    const total = examQuestions.length || 1;
+    return {
+      correct,
+      total,
+      score10: ((correct / total) * 10).toFixed(2),
+      score50: Math.round((correct / total) * 50),
+      byChapter,
+    };
+  }, [examSubmitted, examQuestions, examAnswers]);
+
+  const handleSelectPracticeOption = useCallback((qId, optIdx) => {
+    setPracticeAnswers((prev) => ({ ...prev, [qId]: optIdx }));
+  }, []);
+
+  const getChapterObj = (id) => CHAPTERS.find((c) => c.id === id);
+
+  return (
+    <div className="min-h-screen bg-stone-50 text-stone-800 font-sans">
+      {/* Inline Font Imports for Chinese + Vietnamese readability */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        body {
+          font-family: 'Inter', 'Noto Sans SC', sans-serif;
+        }
+        .zh-text {
+          font-family: 'Noto Sans SC', 'Inter', sans-serif;
+        }
+      `}</style>
+
+      {/* HEADER */}
+      <header className="sticky top-0 z-30 bg-white border-b border-stone-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+            {/* Brand */}
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-800 text-white flex items-center justify-center shadow-sm shrink-0">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-stone-900 leading-tight">
+                  Từ vựng tiếng Hán hiện đại <span className="zh-text text-red-800">现代汉语词汇</span>
+                </h1>
+                <p className="text-xs text-stone-500">
+                  Giáo trình 《汉语词汇教程》 (Vạn Nghệ Linh) • 9 Đề ôn tập VHU TVTHHD (01–09)
+                </p>
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <nav className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
+              {[
+                { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+                { id: 'bank', label: 'Ngân hàng câu hỏi', icon: BookOpen },
+                { id: 'exam', label: 'Phòng thi ảo', icon: Award },
+                { id: 'duplicates', label: 'Báo cáo lọc trùng', icon: CopyCheck },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+                      active
+                        ? 'bg-red-800 text-white shadow-sm'
+                        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      {/* MAIN CONTENT */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* ==================== TAB 1: TỔNG QUAN & PHÂN LOẠI CHƯƠNG ==================== */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6">
+            {/* Hero Banner */}
+            <div className="bg-gradient-to-r from-red-900 via-red-800 to-stone-800 rounded-2xl p-6 sm:p-8 text-white shadow-md">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-xs font-medium mb-3">
+                    <Sparkles className="w-3.5 h-3.5" /> Hệ thống ôn tập học thuật
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-bold mb-2">
+                    Chinh phục <span className="zh-text">《汉语词汇教程》</span>
+                  </h2>
+                  <p className="text-stone-200 text-sm sm:text-base max-w-2xl">
+                    Tổng hợp, phân loại theo đủ 13 chương lý thuyết và lọc trùng hoàn toàn từ 9 đề ôn tập chính thức (VHU TVTHHD Đề 01 – Đề 09).
+                  </p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    onClick={() => setActiveTab('bank')}
+                    className="px-4 py-2.5 rounded-xl bg-white text-red-900 font-semibold text-sm hover:bg-stone-100 transition shadow"
+                  >
+                    Ôn tập ngay
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('exam')}
+                    className="px-4 py-2.5 rounded-xl bg-red-700/80 border border-white/25 text-white font-semibold text-sm hover:bg-red-700 transition"
+                  >
+                    Thi thử
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Key Metrics */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+                <div className="flex items-center justify-between text-stone-500 text-xs font-medium mb-2">
+                  <span>TỔNG CÂU HỎI GỐC</span>
+                  <FileText className="w-4 h-4 text-red-800" />
+                </div>
+                <div className="text-3xl font-bold text-stone-900">{EXAM_STATS.totalRawQuestions}</div>
+                <p className="text-xs text-stone-500 mt-1">Đề 1–7, 9 (50 câu) • Đề 8 (40 câu)</p>
+              </div>
+              <div className="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+                <div className="flex items-center justify-between text-stone-500 text-xs font-medium mb-2">
+                  <span>NGÂN HÀNG ĐÃ LỌC TRÙNG</span>
+                  <CheckSquare className="w-4 h-4 text-emerald-700" />
+                </div>
+                <div className="text-3xl font-bold text-stone-900">{QUESTION_BANK.length}</div>
+                <p className="text-xs text-stone-500 mt-1">Câu hỏi trọng tâm chuẩn hóa</p>
+              </div>
+              <div className="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+                <div className="flex items-center justify-between text-stone-500 text-xs font-medium mb-2">
+                  <span>LƯỢT TRÙNG ĐÃ GỘP</span>
+                  <CopyCheck className="w-4 h-4 text-amber-700" />
+                </div>
+                <div className="text-3xl font-bold text-stone-900">{totalDuplicatesRemoved}</div>
+                <p className="text-xs text-stone-500 mt-1">Trên {duplicateRows.length} câu hỏi xuất hiện lặp lại</p>
+              </div>
+              <div className="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+                <div className="flex items-center justify-between text-stone-500 text-xs font-medium mb-2">
+                  <span>TIẾN ĐỘ ÔN TẬP</span>
+                  <ListChecks className="w-4 h-4 text-red-800" />
+                </div>
+                <div className="text-3xl font-bold text-stone-900">
+                  {Object.keys(practiceAnswers).length}/{QUESTION_BANK.length}
+                </div>
+                <p className="text-xs text-stone-500 mt-1">
+                  Đúng {Object.keys(practiceAnswers).filter((id) => practiceAnswers[id] === QUESTION_BANK.find((q) => q.id === Number(id))?.answer).length} câu
+                </p>
+              </div>
+            </div>
+
+            {/* 13 Chapters Grid */}
+            <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                <div>
+                  <h3 className="text-lg font-bold text-stone-900">Phân loại theo 13 chương giáo trình</h3>
+                  <p className="text-sm text-stone-500">Bấm vào từng chương để lọc nhanh trong Ngân hàng câu hỏi</p>
+                </div>
+                <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-red-50 text-red-800 border border-red-100 w-fit">
+                  13/13 chương đã phủ câu hỏi
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {chapterStats.map((ch) => {
+                  const pct = ch.count > 0 ? Math.round((ch.answeredCount / ch.count) * 100) : 0;
+                  return (
+                    <button
+                      key={ch.id}
+                      onClick={() => {
+                        setSelectedChapter(String(ch.id));
+                        setActiveTab('bank');
+                      }}
+                      className="text-left group p-4 rounded-xl border border-stone-200 hover:border-red-300 hover:bg-red-50/30 transition-all flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-700 group-hover:bg-red-800 group-hover:text-white transition">
+                            Chương {ch.id}
+                          </span>
+                          <span className="text-xs font-semibold text-red-800">
+                            {ch.count} câu
+                          </span>
+                        </div>
+                        <h4 className="zh-text font-bold text-stone-900 text-base">{ch.titleZh}</h4>
+                        <p className="text-xs font-medium text-stone-600 mb-1.5">{ch.titleVi}</p>
+                        <p className="text-xs text-stone-500 line-clamp-2">{ch.desc}</p>
+                      </div>
+                      <div className="mt-3 pt-2 border-t border-stone-100">
+                        <div className="flex justify-between text-[11px] text-stone-500 mb-1">
+                          <span>Tiến độ: {ch.answeredCount}/{ch.count}</span>
+                          <span>{pct}%</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-red-800 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 2: NGÂN HÀNG CÂU HỎI ==================== */}
+        {activeTab === 'bank' && (
+          <div className="space-y-5">
+            {/* Filters */}
+            <div className="bg-white rounded-xl border border-stone-200 shadow-sm p-4 flex flex-col md:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm từ khóa (tiếng Trung hoặc tiếng Việt, ví dụ: 语素, 外来词, 扩展法...)"
+                  className="w-full pl-9 pr-4 py-2 rounded-lg border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-800/30 focus:border-red-800"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Filter className="w-4 h-4 text-stone-500 shrink-0" />
+                <select
+                  value={selectedChapter}
+                  onChange={(e) => setSelectedChapter(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-800/30 focus:border-red-800"
+                >
+                  <option value="all">Tất cả 13 chương ({QUESTION_BANK.length} câu)</option>
+                  {CHAPTERS.map((ch) => (
+                    <option key={ch.id} value={ch.id}>
+                      Chương {ch.id}: {ch.titleZh}
+                    </option>
+                  ))}
+                </select>
+                {Object.keys(practiceAnswers).length > 0 && (
+                  <button
+                    onClick={() => setPracticeAnswers({})}
+                    className="px-3 py-2 rounded-lg border border-stone-200 text-xs font-medium text-stone-600 hover:bg-stone-100 flex items-center gap-1"
+                    title="Làm lại"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="text-xs text-stone-500 px-1">
+              Hiển thị <strong>{filteredQuestions.length}</strong> câu hỏi đã lọc trùng. Bấm vào đáp án để chấm điểm và xem giải thích chi tiết ngay.
+            </div>
+
+            {/* Question List */}
+            <div className="space-y-4">
+              {filteredQuestions.length === 0 ? (
+                <div className="bg-white rounded-xl border border-stone-200 p-12 text-center text-stone-500">
+                  Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.
+                </div>
+              ) : (
+                filteredQuestions.map((q, idx) => {
+                  const ch = getChapterObj(q.chapterId);
+                  const chosen = practiceAnswers[q.id];
+                  const isAnswered = chosen !== undefined;
+                  const isCorrect = chosen === q.answer;
+                  const refText = q.duplicates.length > 0
+                    ? `Xuất hiện ở: ${q.originalRef}, ${q.duplicates.join(', ')}`
+                    : `Xuất hiện ở: ${q.originalRef}`;
+
+                  return (
+                    <div key={q.id} className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 sm:p-6">
+                      {/* Labels */}
+                      <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-red-50 text-red-800 border border-red-100 zh-text">
+                          Chương {ch.id}: {ch.titleZh}
+                        </span>
+                        <span className={`text-xs px-2.5 py-1 rounded-md border flex items-center gap-1 ${
+                          q.duplicates.length > 0
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-stone-50 text-stone-600 border-stone-200'
+                        }`}>
+                          <Info className="w-3 h-3 shrink-0" />
+                          {refText}
+                        </span>
+                      </div>
+
+                      {/* Question Text */}
+                      <h3 className="zh-text text-base sm:text-lg font-semibold text-stone-900 mb-4 leading-relaxed">
+                        <span className="text-red-800 mr-2">Câu {idx + 1}.</span>
+                        {q.question}
+                      </h3>
+
+                      {/* Options */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {q.options.map((opt, optIdx) => {
+                          let btnStyle = 'border-stone-200 hover:border-red-300 hover:bg-stone-50 text-stone-700';
+                          if (isAnswered) {
+                            if (optIdx === q.answer) {
+                              btnStyle = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-medium';
+                            } else if (optIdx === chosen && optIdx !== q.answer) {
+                              btnStyle = 'border-red-500 bg-red-50 text-red-900';
+                            } else {
+                              btnStyle = 'border-stone-100 bg-stone-50 text-stone-400';
+                            }
+                          }
+                          return (
+                            <button
+                              key={optIdx}
+                              onClick={() => handleSelectPracticeOption(q.id, optIdx)}
+                              className={`text-left zh-text px-4 py-3 rounded-xl border text-sm transition-all flex items-center justify-between gap-2 ${btnStyle}`}
+                            >
+                              <span>{opt}</span>
+                              {isAnswered && optIdx === q.answer && (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                              )}
+                              {isAnswered && optIdx === chosen && optIdx !== q.answer && (
+                                <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Explanation Box */}
+                      {isAnswered && (
+                        <div className={`mt-4 p-4 rounded-xl border text-sm ${
+                          isCorrect
+                            ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                            : 'bg-red-50/70 border-red-200 text-red-950'
+                        }`}>
+                          <div className="font-bold flex items-center gap-1.5 mb-1">
+                            {isCorrect ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                                Chính xác!
+                              </>
+                            ) : (
+                              <>
+                                <AlertCircle className="w-4 h-4 text-red-700" />
+                                Chưa chính xác — Đáp án đúng là: {['A', 'B', 'C', 'D'][q.answer]}
+                              </>
+                            )}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed zh-text">
+                            <strong className="text-stone-900">Giải thích chi tiết:</strong> {q.explanation}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 3: PHÒNG THI ẢO ==================== */}
+        {activeTab === 'exam' && (
+          <div className="max-w-5xl mx-auto">
+            {!examStarted ? (
+              <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-red-50 text-red-800 flex items-center justify-center">
+                    <Award className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-stone-900">Phòng thi ảo (Mock Exam)</h2>
+                    <p className="text-sm text-stone-500">Chọn chế độ thi để bắt đầu bấm giờ làm bài</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <button
+                    onClick={() => setExamMode('random')}
+                    className={`p-5 rounded-xl border-2 text-left transition ${
+                      examMode === 'random'
+                        ? 'border-red-800 bg-red-50/40'
+                        : 'border-stone-200 hover:border-stone-300'
+                    }`}
+                  >
+                    <h3 className="font-bold text-stone-900 mb-1">Đề thi ngẫu nhiên (Tổng hợp)</h3>
+                    <p className="text-sm text-stone-600">50 câu hỏi trộn đều 13 chương • Thời gian 60 phút</p>
+                  </button>
+                  <button
+                    onClick={() => setExamMode('chapter')}
+                    className={`p-5 rounded-xl border-2 text-left transition ${
+                      examMode === 'chapter'
+                        ? 'border-red-800 bg-red-50/40'
+                        : 'border-stone-200 hover:border-stone-300'
+                    }`}
+                  >
+                    <h3 className="font-bold text-stone-900 mb-1">Thi theo chương</h3>
+                    <p className="text-sm text-stone-600">Luyện tập chuyên sâu từng chương trong giáo trình</p>
+                  </button>
+                </div>
+
+                {examMode === 'chapter' && (
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-stone-700 mb-2">Chọn chương muốn thi:</label>
+                    <select
+                      value={examChapter}
+                      onChange={(e) => setExamChapter(Number(e.target.value))}
+                      className="w-full sm:w-96 px-3 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-800/30"
+                    >
+                      {CHAPTERS.map((ch) => (
+                        <option key={ch.id} value={ch.id}>
+                          Chương {ch.id}: {ch.titleZh} — {ch.titleVi}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <button
+                  onClick={startExam}
+                  className="px-6 py-3 rounded-xl bg-red-800 text-white font-semibold hover:bg-red-900 transition shadow-sm flex items-center gap-2"
+                >
+                  Bắt đầu làm bài <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            ) : !examSubmitted ? (
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+                {/* Main question panel */}
+                <div className="lg:col-span-3 bg-white rounded-2xl border border-stone-200 shadow-sm p-6">
+                  <div className="flex items-center justify-between pb-4 mb-5 border-b border-stone-100">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded bg-red-50 text-red-800 zh-text">
+                      Chương {examQuestions[currentExamIdx]?.chapterId}: {getChapterObj(examQuestions[currentExamIdx]?.chapterId)?.titleZh}
+                    </span>
+                    <div className="flex items-center gap-2 text-red-800 font-bold text-sm bg-red-50 px-3 py-1 rounded-full">
+                      <Clock className="w-4 h-4" />
+                      {formatTime(timeLeft)}
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const q = examQuestions[currentExamIdx];
+                    if (!q) return null;
+                    const chosen = examAnswers[q.id];
+                    return (
+                      <div>
+                        <h3 className="zh-text text-lg font-semibold text-stone-900 mb-5">
+                          Câu {currentExamIdx + 1}/{examQuestions.length}: {q.question}
+                        </h3>
+                        <div className="space-y-2.5">
+                          {q.options.map((opt, i) => (
+                            <button
+                              key={i}
+                              onClick={() => setExamAnswers((prev) => ({ ...prev, [q.id]: i }))}
+                              className={`w-full text-left zh-text px-4 py-3.5 rounded-xl border text-sm transition ${
+                                chosen === i
+                                  ? 'border-red-800 bg-red-50 text-red-900 font-medium'
+                                  : 'border-stone-200 hover:bg-stone-50 text-stone-700'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center justify-between mt-6 pt-4 border-t border-stone-100">
+                          <button
+                            disabled={currentExamIdx === 0}
+                            onClick={() => setCurrentExamIdx((i) => Math.max(0, i - 1))}
+                            className="px-4 py-2 rounded-lg border border-stone-200 text-sm font-medium text-stone-700 disabled:opacity-40 flex items-center gap-1"
+                          >
+                            <ChevronLeft className="w-4 h-4" /> Câu trước
+                          </button>
+                          <button
+                            onClick={() => setExamFlagged((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
+                            className={`px-3 py-2 rounded-lg text-xs font-semibold border transition ${
+                              examFlagged[q.id]
+                                ? 'bg-amber-100 border-amber-400 text-amber-900'
+                                : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                            }`}
+                          >
+                            {examFlagged[q.id] ? 'Đã đánh dấu' : 'Đánh dấu xem lại'}
+                          </button>
+                          {currentExamIdx < examQuestions.length - 1 ? (
+                            <button
+                              onClick={() => setCurrentExamIdx((i) => i + 1)}
+                              className="px-4 py-2 rounded-lg bg-stone-800 text-white text-sm font-medium hover:bg-stone-900 flex items-center gap-1"
+                            >
+                              Câu tiếp <ChevronRight className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => setExamSubmitted(true)}
+                              className="px-5 py-2 rounded-lg bg-red-800 text-white text-sm font-semibold hover:bg-red-900"
+                            >
+                              Nộp bài
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Navigator sidebar */}
+                <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 h-fit">
+                  <h4 className="font-bold text-stone-900 text-sm mb-3">Danh sách câu hỏi</h4>
+                  <div className="grid grid-cols-5 gap-1.5 mb-4">
+                    {examQuestions.map((q, i) => {
+                      const answered = examAnswers[q.id] !== undefined;
+                      const flagged = examFlagged[q.id];
+                      const active = i === currentExamIdx;
+                      return (
+                        <button
+                          key={q.id}
+                          onClick={() => setCurrentExamIdx(i)}
+                          className={`h-8 rounded-lg text-xs font-bold transition ${
+                            active ? 'ring-2 ring-red-800 ring-offset-1 ' : ''
+                          }${
+                            flagged
+                              ? 'bg-amber-400 text-amber-950'
+                              : answered
+                              ? 'bg-red-800 text-white'
+                              : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                          }`}
+                        >
+                          {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    onClick={() => setExamSubmitted(true)}
+                    className="w-full py-2.5 rounded-xl bg-red-800 text-white font-semibold text-sm hover:bg-red-900 transition"
+                  >
+                    Nộp bài ({Object.keys(examAnswers).length}/{examQuestions.length})
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* Exam Results View */
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8 text-center">
+                  <h2 className="text-2xl font-bold text-stone-900 mb-2">Kết quả bài thi</h2>
+                  <p className="text-stone-500 text-sm mb-6">Chúc mừng bạn đã hoàn thành bài kiểm tra!</p>
+                  <div className="flex flex-wrap justify-center gap-6 mb-6">
+                    <div className="px-6 py-4 rounded-2xl bg-red-50 border border-red-100">
+                      <div className="text-xs font-semibold text-red-700 mb-1">THANG ĐIỂM 10</div>
+                      <div className="text-4xl font-bold text-red-900">{examResult.score10}</div>
+                    </div>
+                    <div className="px-6 py-4 rounded-2xl bg-stone-50 border border-stone-200">
+                      <div className="text-xs font-semibold text-stone-500 mb-1">THANG ĐIỂM 50</div>
+                      <div className="text-4xl font-bold text-stone-900">{examResult.score50}/50</div>
+                    </div>
+                    <div className="px-6 py-4 rounded-2xl bg-emerald-50 border border-emerald-100">
+                      <div className="text-xs font-semibold text-emerald-700 mb-1">SỐ CÂU ĐÚNG</div>
+                      <div className="text-4xl font-bold text-emerald-800">
+                        {examResult.correct}/{examResult.total}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setExamStarted(false)}
+                    className="px-5 py-2.5 rounded-xl bg-red-800 text-white font-semibold text-sm hover:bg-red-900 transition"
+                  >
+                    Làm đề mới
+                  </button>
+                </div>
+
+                {/* Chapter breakdown */}
+                <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-6">
+                  <h3 className="font-bold text-stone-900 mb-4">Thống kê đúng/sai theo từng chương</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {Object.entries(examResult.byChapter).map(([chId, stat]) => {
+                      const ch = getChapterObj(Number(chId));
+                      const pct = Math.round((stat.correct / stat.total) * 100);
+                      return (
+                        <div key={chId} className="p-3 rounded-xl border border-stone-200">
+                          <div className="flex justify-between text-xs font-bold mb-1">
+                            <span className="zh-text text-stone-800">Ch.{chId}: {ch?.titleZh}</span>
+                            <span className={pct >= 70 ? 'text-emerald-700' : 'text-red-700'}>
+                              {stat.correct}/{stat.total} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${pct >= 70 ? 'bg-emerald-600' : 'bg-red-700'}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Detailed review */}
+                <div className="space-y-3">
+                  <h3 className="font-bold text-stone-900 text-lg">Xem lại lời giải chi tiết</h3>
+                  {examQuestions.map((q, idx) => {
+                    const userAns = examAnswers[q.id];
+                    const ok = userAns === q.answer;
+                    return (
+                      <div key={q.id} className="bg-white rounded-xl border border-stone-200 p-5">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded ${
+                            ok ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {ok ? 'ĐÚNG' : 'SAI'}
+                          </span>
+                          <span className="text-xs text-stone-500 zh-text">
+                            Chương {q.chapterId}: {getChapterObj(q.chapterId)?.titleZh}
+                          </span>
+                        </div>
+                        <p className="zh-text font-semibold text-stone-900 mb-2">
+                          Câu {idx + 1}. {q.question}
+                        </p>
+                        <p className="text-xs text-stone-600 mb-1 zh-text">
+                          Bạn chọn: <strong>{userAns !== undefined ? q.options[userAns] : 'Chưa trả lời'}</strong>
+                        </p>
+                        <p className="text-xs text-emerald-800 mb-2 zh-text">
+                          Đáp án đúng: <strong>{q.options[q.answer]}</strong>
+                        </p>
+                        <p className="text-xs text-stone-700 bg-stone-50 p-3 rounded-lg zh-text">
+                          <strong>Giải thích:</strong> {q.explanation}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB 4: BÁO CÁO LỌC TRÙNG ==================== */}
+        {activeTab === 'duplicates' && (
+          <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
+                  <CopyCheck className="w-5 h-5 text-red-800" />
+                  Báo cáo lọc trùng giữa 9 đề (TVTHHD Đề 01 – Đề 09)
+                </h2>
+                <p className="text-sm text-stone-500">
+                  Danh sách các câu hỏi bị lặp lại đã được gộp về đề gốc giữ lại để tránh ôn tập trùng lặp.
+                </p>
+              </div>
+              <span className="text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 w-fit">
+                Đã lược bỏ {totalDuplicatesRemoved} lượt câu trùng
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-stone-50 text-stone-600 text-xs uppercase border-b border-stone-200">
+                  <tr>
+                    <th className="px-5 py-3.5 font-semibold">STT</th>
+                    <th className="px-5 py-3.5 font-semibold">Câu hỏi (Đã chuẩn hóa)</th>
+                    <th className="px-5 py-3.5 font-semibold">Chương</th>
+                    <th className="px-5 py-3.5 font-semibold">Đề gốc giữ lại</th>
+                    <th className="px-5 py-3.5 font-semibold">Các đề bị trùng đã lược bỏ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {duplicateRows.map((q, idx) => (
+                    <tr key={q.id} className="hover:bg-stone-50/70">
+                      <td className="px-5 py-4 text-stone-500 font-medium">{idx + 1}</td>
+                      <td className="px-5 py-4 zh-text text-stone-900 max-w-md">{q.question}</td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <span className="text-xs font-medium px-2 py-0.5 rounded bg-red-50 text-red-800 border border-red-100">
+                          Chương {q.chapterId}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap font-medium text-emerald-800">
+                        {q.originalRef}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {q.duplicates.map((dup, i) => (
+                            <span
+                              key={i}
+                              className="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
+                            >
+                              {dup}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* FOOTER */}
+      <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-stone-500">
+        Ứng dụng ôn tập môn Từ vựng tiếng Hán hiện đại (<span className="zh-text">现代汉语词汇</span>) • Theo giáo trình <span className="zh-text">《汉语词汇教程》</span> (Vạn Nghệ Linh)
+      </footer>
+    </div>
+  );
+}
